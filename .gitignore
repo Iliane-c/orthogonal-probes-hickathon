@@ -1,0 +1,26 @@
+# Competition data: never committed
+data/*
+!data/.gitkeep
+!data/folds.csv
+*.csv
+*.xlsx
+*.parquet
+!data/folds.csv
+!results/*.csv
+
+# Outputs
+submissions/*
+!submissions/.gitkeep
+models/
+AutogluonModels/
+catboost_info/
+
+# Python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+.env
+
+# OS
+.DS_Store
