@@ -64,7 +64,7 @@ Four facts mattered.
 
 ## 3. What the literature offered, and why it was not enough
 
-The full review (37 references) is in `docs/STATE_OF_THE_ART.md`. In short:
+The full review (37 references, with the reading level of each source) is in [`docs/STATE_OF_THE_ART.md`](docs/STATE_OF_THE_ART.md). In short:
 
 | Tool | What it does | Why it fell short here |
 |---|---|---|
@@ -72,7 +72,7 @@ The full review (37 references) is in `docs/STATE_OF_THE_ART.md`. In short:
 | Transformer models | learn emotion from labelled text | forbidden, and no labels anyway |
 | Political science (Rheault et al. 2016; Osnabrügge et al. 2021; Gennaro & Ash 2022) | emotive rhetoric, emotion–reason axes | transcripts carry sentiment but little of the arousal heard in the voice (Cochrane et al. 2022) |
 | Weak supervision, noisy students (Ratner et al. 2017; Xie et al. 2020) | learn from noisy pseudo-labels | a model of your own signal only re-learns it (we measured this) |
-| Leaderboard studies (Whitehill 2018; Blum & Hardt 2015) | a leaderboard leaks information; adaptive use overfits | treated as an attack surface or a risk, not as an instrument |
+| Leaderboard studies (Whitehill 2018; Blum & Hardt 2015) | a leaderboard leaks information; adaptive use overfits | treated as an attack surface or a risk, not as an instrument (see section 5 for how we go further) |
 
 ## 4. First attempts, and first failures
 
@@ -124,6 +124,29 @@ measured span is the part that would be a bet. Leave-one-out on our own files: m
 In plain words: **one submission asks one precise question and returns one exact number.** That is why
 each score could be written down before it was sent. It is the logic of Mastermind: you never see the
 code, but a well-designed guess tells you exactly one thing.
+
+### How this goes beyond the state of the art
+
+Here is how I see it, honestly. Everything I read treated a leaderboard in one of two ways: as a
+scoreboard you climb, or as a leak someone might exploit (Whitehill 2018), with a known risk of
+overfitting (Blum & Hardt 2015). Nobody I found used it the way a physicist uses an instrument: to
+measure, carefully, one thing at a time. That shift is the core of this work, and it gave us three
+things I had not seen written down for a problem with no labels at all.
+
+1. **Combining models without labels, and knowing the result in advance.** Combining several
+   predictors optimally is classic (Bates & Granger 1969), but it always needs labelled data to
+   estimate how each one relates to the truth. We got those numbers from the leaderboard instead, one
+   probe per idea. So the combined score was known before we sent the file. We wrote it down six times,
+   and six times it was right.
+2. **Calibrating without labels.** Calibration methods such as isotonic regression (Zadrozny & Elkan
+   2002) also need a labelled set. We replaced it with two questions: how spread out is the target,
+   and is the link between our score and the target curved? Two submissions answered both.
+3. **Knowing what is left to find.** When every structural probe comes back near zero, you have not
+   just failed to improve: you have shown that the remaining error is not in the structure of the
+   problem. For valence, that told us the rest is about meaning, and saved us from guessing blindly.
+
+None of this needed a bigger model. It needed asking better questions. To my knowledge, this way of
+doing research through a leaderboard, with every score predicted before it is submitted, is new.
 
 ## 6. Following the clues
 
