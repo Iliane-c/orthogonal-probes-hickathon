@@ -11,15 +11,23 @@ import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+<<<<<<< HEAD
 RESULTS_DIR = ROOT / "results"
+=======
+>>>>>>> 3624c944c28c2c9efdfa4bfb20c9e85a0d0a3415
 DATA_DIR = Path(os.environ.get("HI_DATA_DIR", ROOT / "data")).expanduser()
 SUBMISSION_DIR = ROOT / "submissions"
 MODEL_DIR = ROOT / "models"
 
 # Input files, as delivered by the organisers.
+<<<<<<< HEAD
 # File names can be overridden (e.g. HI_X_TRAIN=x_train_extract.csv.gz).
 X_TRAIN = DATA_DIR / os.environ.get("HI_X_TRAIN", "x_train_final.csv")
 X_TEST = DATA_DIR / os.environ.get("HI_X_TEST", "x_test_final.csv")
+=======
+X_TRAIN = DATA_DIR / "x_train_final.csv"
+X_TEST = DATA_DIR / "x_test_final.csv"
+>>>>>>> 3624c944c28c2c9efdfa4bfb20c9e85a0d0a3415
 X_ITALY = DATA_DIR / "x_Italia.csv"
 Y_TEST_TEMPLATE = DATA_DIR / "y_test_zero.csv"
 # Shared cross-validation folds of the training set (id, fold), made once for the

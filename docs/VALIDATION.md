@@ -34,11 +34,19 @@ Consequences:
 
 ## The shared folds
 
+<<<<<<< HEAD
 `data/folds.csv` (`id`, `fold`, written by `src/prepare_data.py`) splits the 869,896 training rows into 5 folds of
 173,978–173,980 rows, grouped by normalised text (lower case, punctuation removed),
 stratified by source (25% per source in every fold), seed 42. Join it on `id` so every
 teammate's scores are comparable. For data outside the training file (e.g. train + test
 together), `experiments/lexicon_student/common.py: make_folds` applies the same recipe.
+=======
+`data/folds.csv` (`id`, `fold`) splits the 869,896 training rows into 5 folds of
+173,978–173,980 rows, grouped by normalised text (lower case, punctuation removed),
+stratified by source (25% per source in every fold), seed 42. Join it on `id`
+(`src.data.load_folds`) so every teammate's scores are comparable. For data outside the
+training file (e.g. train + test together), `src.data.make_folds` applies the same recipe.
+>>>>>>> 3624c944c28c2c9efdfa4bfb20c9e85a0d0a3415
 
 Any out-of-fold step (stacking, target encoding, scalers fitted on data) must use these
 folds, or the out-of-fold predictions leak.

@@ -6,15 +6,22 @@ data/*
 *.xlsx
 *.parquet
 !data/folds.csv
+<<<<<<< HEAD
 !results/**/*.csv
 !experiments/**/results/**/*.csv
+=======
+!results/*.csv
+>>>>>>> 3624c944c28c2c9efdfa4bfb20c9e85a0d0a3415
 
 # Outputs
 submissions/*
 !submissions/.gitkeep
 models/
+<<<<<<< HEAD
 signals/
 *.gz
+=======
+>>>>>>> 3624c944c28c2c9efdfa4bfb20c9e85a0d0a3415
 AutogluonModels/
 catboost_info/
 
@@ -27,3 +34,7 @@ __pycache__/
 
 # OS
 .DS_Store
+data/folds.csv
+experiments/lexicon_student/results/eda/duplicates.csv
+data/folds.csv
+experiments/lexicon_student/results/eda/duplicates.csv
