@@ -3,123 +3,289 @@
 > The present code is developed during a contest called « HI!CKATHON » organized at the request of
 > HEC Paris and Institut Polytechnique de Paris, in the context of the Hi ! PARIS Center.
 
-**Iliane Chikhaoui · Hi!ckathon 2026 (AI & Democracy), Group 20**
+**Iliane Chikhaoui · Hi!ckathon 2026 (AI & Democracy), organised at ENSTA Paris · Group 20**
 
-This repository holds the part of our team's work that I designed and built: a way to estimate the
-valence and arousal of 372,812 parliamentary speeches (Assemblée nationale, Sénat, UK House of
-Commons, US Congress, 1988–2026) when **no label exists**, pretrained models are forbidden, and the
-only feedback is a public leaderboard rounded to two decimals.
+Link to the team repository I worked on: https://github.com/lightsekongo/hickathon
 
+| | Arousal | Valence |
+|---|---|---|
+| First attempt (public leaderboard, Lin's CCC) | 0.08 | 0.47 |
+| **Final** | **0.69** | **0.53** |
+| Scores written down before submitting, and right to the second decimal | 6 of 7 overall (the one miss came before the method below existed) | |
+| Pretrained models used | none | none |
 
-Link of the repo I worked on : https://github.com/lightsekongo/hickathon
-
-
-| Target | Public score (Lin's CCC) | Starting point | Scores predicted before submitting |
-|---|---|---|---|
-| Arousal | **0.69** | 0.08 | 6 of the 7 written-down predictions were right to the second decimal (the one miss came before the method below existed) |
-| Valence | **0.53** | 0.47 | |
-
-No pretrained model was used. Everything runs on a laptop CPU.
+This repository tells how we got there. It is written as the story of an investigation, because
+that is what it was: with no answer key, every step had to start from an observation, become a
+hypothesis, be tested by a single precise query, and be kept only if the measurement said so.
 
 ---
 
-## The question
+## 1. The question
 
-Lin's concordance correlation rewards correlation **and** the right mean and spread. With no label,
-there is nothing to train on and nothing to validate against. So the question was not "which model?"
-but **"how do you do science when the answer key is hidden?"**
+Everyone says parliaments are getting more heated. The challenge asked us to check it: give each of
+**372,812 speeches** from four chambers (Assemblée nationale, Sénat, UK House of Commons, US
+Congress, 1988–2026) two scores between 0 and 1:
 
-## The idea: the leaderboard as a measuring instrument
+- **valence**, how pleasant or unpleasant the speech sounds;
+- **arousal**, how calm or agitated it is.
 
-For a prediction written as $p = \mu + \sigma z$, Lin's CCC factorises into a scale factor that
-depends only on $(\mu, \sigma)$ and the correlation $\rho(z, y)$. Two consequences:
+These are the two axes of Russell's circumplex model of affect (Russell, 1980). The target names,
+`*_chunks_weighted_mean`, suggest how they were produced: each speech cut into chunks, each chunk
+scored by a model we never saw, and the scores averaged with weights.
 
-1. **Orthogonal probes.** Take the current best file $b$ (score $C_b$), remove from a candidate
-   signal everything it shares with $b$ (Gram–Schmidt), and submit the remainder $r$ at the same
-   scale. Its score $C_r$ is exactly its covariance with the hidden target, up to the same constant.
-   The best combination is then known **before** submitting:
-   $C^\star = \sqrt{C_b^2 + c^\top \Sigma^{-1} c}$, with Bates–Granger weights $\Sigma^{-1}c$ and
-   $\Sigma$ computed on the test features.
-2. **Offline evaluator.** Every past submission is a covariance measurement. Regressing a new
-   candidate on them predicts its score and says what share of it is still unmeasured, i.e. a bet.
-   Leave-one-out on our own files: mean error 0.004.
+Three constraints shaped everything:
 
-In plain words: one submission asks one precise question, and returns one exact number. That is
-how each score could be written down before it was sent.
+1. **No label.** Not one speech came with its score, for training or for testing.
+2. **No pretrained model** (rules, article 7), no AutoML, no paid API, no personal GPU.
+3. **The only feedback** was a public leaderboard, one number per submission, rounded to two
+   decimals, on a hidden subset of the test set.
 
-## What the measurements taught us (and what failed)
+The metric, Lin's concordance correlation coefficient, rewards correlation **and** the right mean
+and spread:
 
-Every step was a hypothesis, a single query and a measured answer. Failures are listed with the
-successes.
+$$\text{CCC} = \frac{2\,\text{cov}(p, y)}{\sigma_p^2 + \sigma_y^2 + (\mu_p - \mu_y)^2}$$
 
-| Hypothesis | Query | Measured answer |
+So the real question was not "which model?" but **how do you do science when the answer key is
+hidden?**
+
+## 2. What we saw first
+
+Before modelling, we looked at the data (`experiments/lexicon_student/eda.py`, `docs/VALIDATION.md`).
+Four facts mattered.
+
+- **Speeches are short.** Median 36 words; one in ten has five words or fewer ("Très bien.", "Will
+  the hon. Gentleman give way?"). An average over three words is mostly noise.
+- **Two languages, one leaderboard.** Half the speeches are French, half English. A model can be good
+  inside each chamber and still lose points by placing the chambers wrongly (a Simpson-type effect).
+- **Text repeats.** About one row in five repeats a text found elsewhere ("Quel est l'avis du
+  Gouvernement ?" appears more than 20,000 times in train). Random validation folds would leak.
+- **The organisers' 214 features** (style, lexicon statistics, word-vector means, rhetorical markers)
+  are a pure function of the text: identical texts have identical features.
+
+## 3. What the literature offered, and why it was not enough
+
+The full review (37 references) is in `docs/STATE_OF_THE_ART.md`. In short:
+
+| Tool | What it does | Why it fell short here |
 |---|---|---|
-| A lexicon captures arousal | NRC arousal lexicon | **0.08**: words carry little arousal (consistent with Cochrane et al., 2022) |
-| Arousal lives in rhetoric | interruptions, applause, exclamations, V-shaped valence intensity, emotion–reason axis | → **0.57** |
-| A model of our own signal adds information | TF-IDF ridge "student" of the composite, orthogonalised | **+0.03**: it only re-learns the best file (negative result) |
-| The target averages chunks, so short speeches should spread more | length × prediction | **−0.14** → **0.59** |
-| The target lives in the organisers' feature span | least-squares projection, orthogonalised | **+0.24** → **0.63** |
-| French and English sit at different levels | language indicator | **−0.20** → **0.67** |
-| The target's spread was assumed, not measured | same file stretched to sd 0.10 | σ = **0.077** (assumption 0.070 was nearly right) |
-| The link between our score and the target is curved | orthogonalised square of our own prediction | **−0.11**: our file had too long an upper tail |
-| Chambers differ beyond language | chamber contrast within language | **+0.13** → **0.69** |
-| (valence) chambers, arousal, language spread | three probes | **−0.04, 0.00, +0.05**: structure is saturated; the remaining error is semantic |
+| Emotion lexicons (NRC VAD, Mohammad 2018; Warriner et al. 2013; FAN for French, Monnier & Syssau 2014) | average human word ratings | short speeches; weak for arousal |
+| Transformer models | learn emotion from labelled text | forbidden, and no labels anyway |
+| Political science (Rheault et al. 2016; Osnabrügge et al. 2021; Gennaro & Ash 2022) | emotive rhetoric, emotion–reason axes | transcripts carry sentiment but little of the arousal heard in the voice (Cochrane et al. 2022) |
+| Weak supervision, noisy students (Ratner et al. 2017; Xie et al. 2020) | learn from noisy pseudo-labels | a model of your own signal only re-learns it (we measured this) |
+| Leaderboard studies (Whitehill 2018; Blum & Hardt 2015) | a leaderboard leaks information; adaptive use overfits | treated as an attack surface or a risk, not as an instrument |
 
-Two queries (spread and curvature) replaced the labelled calibration set that isotonic or Platt-type
-calibration would need. Four near-zero valence probes are a **saturation diagnostic**: they show the
-remaining error is not in the structure of the problem but in meaning (negation, irony, context).
+## 4. First attempts, and first failures
 
-## Is any of it real? Label-free validity checks
+We started where everyone starts.
 
-- **Calibration of our own forecasts**: predicted vs obtained scores, six exact at two decimals.
-- **Reliability**: split-half with Spearman–Brown (0.36–0.39 for the best text signal). Short
-  speeches cap any text-only method; this is a property of the data, not of a model.
-- **Convergent and discriminant validity** (Campbell & Fiske multitrait-multimethod matrix).
-- **Public/private gap**: a few fitted parameters per target on 372,812 rows; worst-case adaptive
-  bound $\sqrt{k/n} \approx 0.007$ (Blum & Hardt, 2015), below one rounding step.
+- **A lexicon for arousal scored 0.08.** Almost nothing. The words of a speech say little about how
+  agitated it is.
+- **A lexicon ensemble for valence scored 0.47.** Much better: valence lives in the words.
 
-## Live predictor
+The arousal failure was the first clue. If agitation is not in *which* words are used, maybe it is in
+*how* the speech is delivered on paper: interruptions, applause, exclamations, direct address, and
+the intensity of valence (very positive or very negative speeches tend to be more aroused; Kuppens et
+al. 2013). We built these markers from scratch (`experiments/arousal_signals/`), blended them with a
+team model, and arousal jumped to **0.57**.
 
-`predict.py` runs a light model distilled from the final leaderboard files (ridge on TF-IDF, the
-organisers' features, chamber × length and our signals). Fidelity on held-out texts: r = 0.997
-(valence), 0.994 (arousal). Output scale is frozen at training, so a prediction does not depend on
-the batch.
+Then we tried the obvious next step, and it failed instructively. A TF-IDF ridge "student" trained to
+imitate our arousal signal added **+0.03**: a model of your own signal learns nothing the signal does
+not already contain. Information has to come from somewhere the best file does not look.
 
-```bash
-python predict.py --x path/to/x.csv --nrows 10000 --out-dir submissions
-```
+## 5. The turning point: treating the leaderboard as a measuring instrument
 
-## *Ça chauffe*, the citizen-facing tool
+At this point we had a handful of submissions left and no way to know which idea was worth one. The
+key observation was mathematical.
 
-A one-file web page built from the predictions: warming stripes per chamber, "is it really heating
-up?" verdicts that stay grey when a change is within its uncertainty, a page per sitting with links to
-the official record, and the Assemblée-vs-Sénat comparison around the 2022 loss of majority. It
-shows aggregates only: no speech text, no speaker named (rules, article 7 bis).
+Write a prediction as $p = \mu + \sigma z$, with $z$ standardised. Then
 
-## Rules and integrity
+$$\text{CCC}(p, y) = \kappa(\mu, \sigma)\;\rho(z, y),$$
+
+where $\kappa$ depends only on the mean and spread we chose. Every file submitted at the same scale
+shares the same $\kappa$. That turns the leaderboard from a scoreboard into an instrument.
+
+**Orthogonal probes** (`experiments/blend/orthoprobe.py`). Take the current best file $b$, with score
+$C_b$. Take any new idea, remove from it everything it shares with $b$ (Gram–Schmidt), and submit only
+the remainder $r$, at the same scale. Its score $C_r$ is exactly its covariance with the hidden target,
+in the same units as $C_b$. The best combination is then known before it is submitted:
+
+$$C^\star = \sqrt{C_b^2 + c^\top \Sigma^{-1} c}, \qquad \text{weights } \Sigma^{-1} c,$$
+
+with $c$ the probe scores and $\Sigma$ their correlation matrix, computed on the test features. These
+are the Bates–Granger (1969) optimal combination weights, except that the covariances come from the
+leaderboard instead of from labelled data. A negative probe is as useful as a positive one: it says
+which way to move.
+
+**An offline evaluator** (`experiments/blend/evaluate.py`). Every past submission is a covariance
+measurement. A new candidate $u$, regressed on the submitted files $Z$ ($u = Za + e$), has a predicted
+score $\sum_k a_k s_k$, exact when the residual $e$ carries no signal; the share of $u$ outside the
+measured span is the part that would be a bet. Leave-one-out on our own files: mean error **0.004**.
+
+In plain words: **one submission asks one precise question and returns one exact number.** That is why
+each score could be written down before it was sent. It is the logic of Mastermind: you never see the
+code, but a well-designed guess tells you exactly one thing.
+
+## 6. Following the clues
+
+From then on, every gain followed the same loop: observe a pattern, turn it into one direction, measure
+it with one probe, combine at the measured dose, and predict the new score before submitting.
+
+### Arousal
+
+| Observation | Hypothesis | Probe | Measured | New score (predicted) |
+|---|---|---|---|---|
+| short speeches swing much more | the target averages $n$ chunks, so its spread shrinks with length, $\sqrt{\tau^2 + \sigma^2/n}$, while our signals have the same spread at every length | length × prediction | **−0.14** | **0.59** (0.587) |
+| our arousal lies largely inside the organisers' features | if the scorer saw what these features see, projecting onto them removes our noise outside the span | least-squares projection, orthogonalised | **+0.24** | **0.63** (0.631) |
+| our French mean was above the English mean | the pooled CCC is driven by group means | French indicator | **−0.20** | **0.67** (0.668) |
+| the target's spread had been assumed (0.070) | measure it | the same file stretched to sd 0.10 scored 0.65; two scores solve for σ | σ = **0.077** | (worth +0.003 alone) |
+| our predictions are very skewed (1.7) | a curved link loses correlation against a less skewed target | the square of our own prediction, orthogonalised | **−0.11** | |
+| chambers may differ beyond language | one chamber contrast inside each language | chamber indicator | **+0.13** | **0.69** (0.694) |
+
+The last three steps are what we call **blind calibration**: two queries measured the target's spread
+and the curvature of its link to our score, replacing the labelled calibration set that isotonic or
+Platt-type methods require (Zadrozny & Elkan 2002). The curvature probe is a label-free first step of
+isotonic calibration.
+
+### Valence
+
+| Step | Measured | Score (predicted) |
+|---|---|---|
+| denoising student combined with the lexicon through an empirical-Bayes posterior (the more lexicon words, the more a speech's own mean counts; Efron & Morris 1975) | +0.12 of new information | **0.48** (0.484) |
+| EmoBank human ratings, model trained from scratch (Buechel & Hahn 2017) | +0.15 | **0.50** |
+| French / English level | +0.15 (opposite sign to arousal) | **0.52** |
+| length correction, sign borrowed from arousal | wrong sign: the bet lost (0.49), but measured the right direction | |
+| length correction, measured sign | | **0.53** (0.531) |
+| chambers, arousal as a valence signal, French / English spread | **−0.04, 0.00, +0.05** | **0.53** (0.534) |
+
+## 7. Knowing when to stop
+
+In valence, the last three probes all came back near zero. We read this as a **saturation
+diagnostic**: once level, spread, shape, group structure and cross-target information are measured and
+found empty, the remaining error is shown to lie outside the structure of the problem. What is left is
+meaning: negation ("I am not against…"), irony, context. No lexicon and no model trained from scratch
+on ten thousand sentences captures that, and pretrained models were not allowed. We stopped spending
+queries there.
+
+## 8. Is any of this real? Checks that need no label
+
+A leaderboard score is one number on an unknown subset. So we added checks that use no label at all
+(`experiments/validity/`, reports in `docs/validity/`).
+
+- **Calibration of our own forecasts.** Predicted against obtained scores: 0.484 → 0.48, 0.587 → 0.59,
+  0.668 → 0.67, 0.531 → 0.53, 0.694 → 0.69, 0.534 → 0.53. The single miss (an interval of 0.58–0.74,
+  obtained 0.57) predates the probing method.
+- **Reliability.** Scoring the two halves of each speech separately and correcting with
+  Spearman–Brown gives 0.36–0.39 for the best text signal. A signal cannot correlate with any target
+  above the square root of its reliability, so short speeches cap every text-only method. This is a
+  property of the data, not of a model.
+- **Convergent and discriminant validity** (Campbell & Fiske 1959): independent measures of the same
+  trait agree (valence +0.45), different traits do not (about 0.02).
+- **Known groups.** Speeches with applause cues score higher on both dimensions; procedural formulas
+  ("La parole est à…") lower; exactly the directions one would predict before looking.
+- **Public versus private.** A few fitted parameters per target on 372,812 rows; the worst-case bound
+  for adaptive queries, $\sqrt{k/n} \approx 0.007$ (Blum & Hardt 2015), is below one rounding step.
+
+## 9. What it says about parliament
+
+The second task asked whether the French Assemblée really heated up when it lost its absolute majority
+in June 2022. The Sénat did not lose its majority, speaks the same language, debates the same bills and
+reacts to the same news: a natural control. Comparing the two chambers subject by subject (2023–24 against
+2018–21, 2022 excluded), our final predictions show the Assemblée becoming **more negative (+0.08 SD,
+95% CI 0.05 to 0.12)** and **more agitated (+0.13 SD, 0.09 to 0.17)** relative to the Sénat. The same
+comparison run as a placebo in 2017 gives **0.00**, and an independent lexicon-based measure gives
+**+0.11 (0.08 to 0.14)**. Two different instruments agree; the placebo does not move.
+
+## 10. From a model to a tool
+
+- **Live predictor** (`predict.py`, `experiments/live/`). The final leaderboard files were distilled
+  into a light model (ridge on TF-IDF, the organisers' features, chamber × length and our signals).
+  Fidelity on held-out texts: r = **0.997** (valence) and **0.994** (arousal). The output scale is frozen
+  at training, so a prediction does not depend on the batch.
+
+  ```bash
+  python predict.py --x path/to/x.csv --nrows 10000 --out-dir submissions
+  ```
+
+- ***Ça chauffe*** (`site/index.html`), a one-file web page for citizens, journalists and researchers.
+  Warming stripes per chamber (after Hawkins 2018), where colour fades to grey when a change is within
+  its uncertainty; "is it really heating up?" verdicts per subject, because a subject that is always hot
+  is not news; one page per sitting with links to the official record; the Assemblée-versus-Sénat
+  comparison. It shows aggregates only: no speech text, no speaker named (rules, article 7 bis).
+
+## 11. What we learned
+
+1. **Structure beats vocabulary.** Length, the feature span, language and chamber levels, and the
+   target's shape brought more than any additional lexicon.
+2. **A model of your own signal learns nothing.** Information must come from where the best file does
+   not look.
+3. **A weak view can still help.** What matters is the part orthogonal to what you already have.
+4. **A sign borrowed from another target is a prior, not a measurement.** Valence and arousal moved in
+   opposite directions twice.
+5. **Calibrate the shape, not only the scale.** The target's spread was nearly as assumed; the curvature
+   was not.
+6. **Know when to stop.** Near-zero probes are a result: they locate the remaining error.
+7. **When the leaderboard is closed, validity can still be measured.**
+
+## 12. Limitations
+
+- Text only: arousal is largely carried by the voice, which the data do not include.
+- French speeches lack a native trained signal of the quality EmoBank gives English ones.
+- The leaderboard rounds to two decimals, so effects below about ±0.03 stay unresolved.
+- The final ranking uses a different subset; our bound is ±0.01, not a guarantee.
+- The tool measures word choice, not feelings, and never judges a person.
+
+## 13. Rules and integrity
 
 - No pretrained model (article 7). All models are trained from scratch with scikit-learn.
-- External resources, documented as the organisers asked: NRC VAD (Mohammad, 2018; use confirmed by
-  the organisers), FAN (Monnier & Syssau, 2014), EmoBank (Buechel & Hahn, 2017; CC BY-SA 4.0), VADER,
-  Hu–Liu. Lexicons are lookup tables; models built on them were trained here.
-- No label reconstruction: every probe measures one aggregate direction (a level, a slope, a spread,
-  a curvature), never individual test values.
+- External resources, documented as the organisers asked: NRC VAD (Mohammad 2018; use confirmed by
+  the organisers), FAN (Monnier & Syssau 2014), EmoBank (Buechel & Hahn 2017, CC BY-SA 4.0), VADER
+  (Hutto & Gilbert 2014), Hu–Liu (2004). Lexicons are lookup tables; every model built on them was trained
+  here.
+- No label reconstruction: each probe measures one aggregate direction (a level, a slope, a spread, a
+  curvature), never individual test values.
 - The competition data are not in this repository and are not redistributed.
 - AI coding assistants were used, as allowed by article 7 ter (free versions only).
 
-## Team
+## 14. Repository map
+
+```
+docs/                 literature review, model log (every submission: why, expected, obtained), validity reports
+experiments/
+  lexicon_student/    exploratory analysis, lexicon baseline, denoising student
+  arousal_signals/    literature-grounded arousal markers
+  arousal_student/    negative result: a student of our own signal
+  valence_views/      multi-view valence
+  emobank_scratch/    model trained from scratch on public human ratings
+  french_lexicon/     French affective norms on the original French text
+  blend/              orthogonal probes, calibration, length, projection, offline evaluator
+  validity/           reliability, multitrait-multimethod, calibration, ablation
+  live/               live predictor (train.py, predict.py)
+  observatory/        the Ça chauffe page builder
+src/                  data loading, metric, scale probing
+site/index.html       the Ça chauffe page
+predict.py            live inference entry point
+models/               fitted live predictor
+```
+
+## 15. Team
 
 Group 20: Mohamed Yassine Aouidet, Iliane Chikhaoui, Obeye Essadani, Nour Ghamgui, Kolotioloma
-Jamel-Issac Sekongo, Youssef El Mourid. The team repository holds the full project, including the
-task 2 analysis and the pitch: `https://github.com/lightsekongo/hickathon`.
+Jamel-Issac Sekongo, Youssef El Mourid.
 
 ## References
 
-Bates & Granger (1969) · Blum & Hardt (2015) · Buechel & Hahn (2017) · Campbell & Fiske (1959) ·
-Cochrane et al. (2022) · Hawkins (2018, warming stripes) · Kuppens et al. (2013) · Lin (1989) ·
-Mohammad (2018) · Monnier & Syssau (2014) · Osnabrügge et al. (2021) · Whitehill (2018) ·
-Zadrozny & Elkan (2002).
+Bates, J. M. & Granger, C. W. J. (1969). The combination of forecasts. *Operational Research Quarterly.*
+· Blum, A. & Hardt, M. (2015). The Ladder. *ICML.* · Buechel, S. & Hahn, U. (2017). EmoBank. *EACL.*
+· Campbell, D. T. & Fiske, D. W. (1959). *Psychological Bulletin.* · Cochrane, C. et al. (2022). *Political
+Communication.* · Efron, B. & Morris, C. (1975). *JASA.* · Gennaro, G. & Ash, E. (2022). *Economic
+Journal.* · Hawkins, E. (2018). Warming stripes. · Hu, M. & Liu, B. (2004). *KDD.* · Hutto, C. J. &
+Gilbert, E. (2014). VADER. *ICWSM.* · Kuppens, P. et al. (2013). *Psychological Bulletin.* · Lin, L. I.
+(1989). *Biometrics.* · Mohammad, S. M. (2018). NRC VAD. *ACL.* · Monnier, C. & Syssau, A. (2014). FAN.
+*Behavior Research Methods.* · Osnabrügge, M. et al. (2021). *APSR.* · Ratner, A. et al. (2017). Snorkel.
+*PVLDB.* · Rheault, L. et al. (2016). *PLOS ONE.* · Russell, J. A. (1980). *JPSP.* · Warriner, A. B. et al.
+(2013). *Behavior Research Methods.* · Whitehill, J. (2018). *AAAI Workshops.* · Xie, Q. et al. (2020).
+Noisy Student. *CVPR.* · Zadrozny, B. & Elkan, C. (2002). *KDD.*
 
 ## Licence
 
-LGPL v3, as suggested by the contest rules.
+See `LICENSE`.
