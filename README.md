@@ -10,6 +10,10 @@ valence and arousal of 372,812 parliamentary speeches (Assemblée nationale, Sé
 Commons, US Congress, 1988–2026) when **no label exists**, pretrained models are forbidden, and the
 only feedback is a public leaderboard rounded to two decimals.
 
+
+Link of the repo I worked on : https://github.com/lightsekongo/hickathon
+
+
 | Target | Public score (Lin's CCC) | Starting point | Scores predicted before submitting |
 |---|---|---|---|
 | Arousal | **0.69** | 0.08 | 6 of the 7 written-down predictions were right to the second decimal (the one miss came before the method below existed) |
