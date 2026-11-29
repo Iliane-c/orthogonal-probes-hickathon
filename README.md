@@ -9,7 +9,7 @@ Link to the team repository I worked on: https://github.com/lightsekongo/hickath
 
 | | Arousal | Valence |
 |---|---|---|
-| First attempt (public leaderboard, Lin's CCC) | 0.08 | 0.47 |
+| Team baseline before this work (public leaderboard, Lin's CCC) | 0.08 | 0.47 |
 | **Final** | **0.69** | **0.53** |
 | Scores written down before submitting, and right to the second decimal | 6 of 7 overall (the one miss came before the method below existed) | |
 | Pretrained models used | none | none |
@@ -105,21 +105,21 @@ The full review (37 references, with the reading level of each source) is in [`d
 | Weak supervision, noisy students (Ratner et al. 2017; Xie et al. 2020) | learn from noisy pseudo-labels | a model of your own signal only re-learns it (we measured this) |
 | Leaderboard studies (Whitehill 2018; Blum & Hardt 2015) | a leaderboard leaks information; adaptive use overfits | treated as an attack surface or a risk, not as an instrument (see section 5 for how we go further) |
 
-## 4. First attempts, and first failures
+## 4. Where I started from, and the first failures
 
-We started where everyone starts.
+When I picked up the problem, the team's first baselines were already on the leaderboard:
 
-- **A lexicon for arousal scored 0.08.** Almost nothing. The words of a speech say little about how
-  agitated it is.
-- **A lexicon ensemble for valence scored 0.47.** Much better: valence lives in the words.
+- **a lexicon for arousal scored 0.08**: almost nothing, the words of a speech say little about how
+  agitated it is;
+- **a lexicon ensemble for valence scored 0.47**: much better, valence lives in the words.
 
-The arousal failure was the first clue. If agitation is not in *which* words are used, maybe it is in
+That arousal failure was my first clue. If agitation is not in *which* words are used, maybe it is in
 *how* the speech is delivered on paper: interruptions, applause, exclamations, direct address, and
 the intensity of valence (very positive or very negative speeches tend to be more aroused; Kuppens et
-al. 2013). We built these markers from scratch (`experiments/arousal_signals/`), blended them with a
-team model, and arousal jumped to **0.57**.
+al. 2013). I built these markers from scratch (`experiments/arousal_signals/`), blended them with the
+team's model, and arousal jumped to **0.57**.
 
-Then we tried the obvious next step, and it failed instructively. A TF-IDF ridge "student" trained to
+Then I tried the obvious next step, and it failed instructively. A TF-IDF ridge "student" trained to
 imitate our arousal signal added **+0.03**: a model of your own signal learns nothing the signal does
 not already contain. Information has to come from somewhere the best file does not look.
 
