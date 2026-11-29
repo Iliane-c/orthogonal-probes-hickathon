@@ -1,0 +1,22 @@
+<<<<<<< HEAD
+numpy
+pandas
+scikit-learn>=1.4
+lightgbm
+xgboost
+matplotlib
+pyarrow
+openpyxl
+seaborn
+jupyter
+# Selon le sujet (décommenter si besoin) :
+# shap                    # explications locales des prédictions
+# fairlearn               # métriques d'équité avancées
+# sentence-transformers   # embeddings de texte (cours 4)
+# codecarbon              # mesure de la consommation d'énergie (sobriété)
+=======
+numpy>=1.26
+pandas>=2.1
+scikit-learn>=1.4
+openpyxl>=3.1
+>>>>>>> 3624c944c28c2c9efdfa4bfb20c9e85a0d0a3415
