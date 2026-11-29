@@ -20,6 +20,9 @@ hypothesis, be tested by a single precise query, and be kept only if the measure
 
 ### The whole approach in one picture
 
+Read it from left to right: what we had, the signals we built from it, the corrections that came from
+understanding how the target is made, and the leaderboard used as an instrument to weigh each of them.
+
 ```mermaid
 flowchart LR
     subgraph IN[What we had]
@@ -147,7 +150,14 @@ are the Bates–Granger (1969) optimal combination weights, except that the cova
 leaderboard instead of from labelled data. A negative probe is as useful as a positive one: it says
 which way to move.
 
-<p align="center"><img src="docs/figures/orthogonal_probe.svg" width="760" alt="An orthogonal probe: only the part of a new idea that is new is submitted, and its score says exactly what it adds"></p>
+**The geometry.** Picture the current best file as one arrow and a new idea as another. Most of the
+new idea usually points the same way as what we already have; only the perpendicular part is new.
+That part, and only that part, is what we submit.
+
+<p align="center"><img src="docs/figures/orthogonal_probe.svg" width="800" alt="An orthogonal probe: only the part of a new idea that is new is submitted, and its score says exactly what it adds"></p>
+
+**The routine.** In practice, every probe followed the same steps, from the idea to the check of the
+written prediction:
 
 ```mermaid
 sequenceDiagram
@@ -200,6 +210,8 @@ doing research through a leaderboard, with every score predicted before it is su
 From then on, every gain followed the same loop: observe a pattern, turn it into one direction, measure
 it with one probe, combine at the measured dose, and predict the new score before submitting.
 
+**The loop.** Each row of the tables below is one turn of this loop:
+
 ```mermaid
 flowchart LR
     O[Observe a pattern] --> H[State one hypothesis]
@@ -210,6 +222,9 @@ flowchart LR
     W --> V[Submit and check]
     V --> O
 ```
+
+**The result.** Turn after turn, the score climbed. Most of the arousal gain came after the first jump,
+from understanding how the target is built rather than from new vocabulary:
 
 ```mermaid
 xychart-beta
@@ -277,6 +292,9 @@ A leaderboard score is one number on an unknown subset. So we added checks that 
 - **Public versus private.** A few fitted parameters per target on 372,812 rows; the worst-case bound
   for adaptive queries, $\sqrt{k/n} \approx 0.007$ (Blum & Hardt 2015), is below one rounding step.
 
+Left: every score we wrote down before submitting, against what the leaderboard returned (the
+diagonal is a perfect forecast). Right: the public score after each step.
+
 <p align="center">
 <img src="docs/validity/t5_calibration.png" width="420" alt="Predicted against obtained leaderboard scores">
 <img src="docs/validity/t7_ablation.png" width="420" alt="Public score after each step">
@@ -291,6 +309,8 @@ reacts to the same news: a natural control. Comparing the two chambers subject b
 95% CI 0.05 to 0.12)** and **more agitated (+0.13 SD, 0.09 to 0.17)** relative to the Sénat. The same
 comparison run as a placebo in 2017 gives **0.00**, and an independent lexicon-based measure gives
 **+0.11 (0.08 to 0.14)**. Two different instruments agree; the placebo does not move.
+
+The design, in one diagram:
 
 ```mermaid
 flowchart TB
@@ -348,7 +368,11 @@ Copying the climate version would have been misleading, for two reasons, so we c
    A large, well-measured change stays vivid; a change that is within the noise fades to grey. **Grey
    means "no verdict", not "calm".** This is, as far as I know, new for warming stripes, and it is what
    keeps the picture honest.
+   The same change of tone, shown with growing uncertainty, fades from red to grey:
+
    <p align="center"><img src="docs/figures/grey_shrinkage.png" width="640" alt="The same change shown with growing uncertainty fades from red to grey"></p>
+
+   How each stripe gets its colour:
 
    ```mermaid
    flowchart LR
