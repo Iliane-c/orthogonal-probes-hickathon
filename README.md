@@ -18,6 +18,37 @@ This repository tells how we got there. It is written as the story of an investi
 that is what it was: with no answer key, every step had to start from an observation, become a
 hypothesis, be tested by a single precise query, and be kept only if the measurement said so.
 
+### The whole approach in one picture
+
+```mermaid
+flowchart LR
+    subgraph IN[What we had]
+        T[372,812 speeches<br/>French + English]
+        F[214 organiser<br/>features]
+        H[Public human ratings<br/>NRC VAD, FAN, EmoBank]
+    end
+    subgraph SIG[Signals built from scratch]
+        L[Lexicon views]
+        R[Rhetoric markers<br/>interruptions, applause]
+        S[Denoising student<br/>TF-IDF + ridge]
+        E[Model trained on<br/>human ratings]
+    end
+    subgraph STR[Structural corrections]
+        LEN[Speech length]
+        PRJ[Feature span]
+        LANG[Language and<br/>chamber levels]
+        SHP[Target spread<br/>and curvature]
+    end
+    LB{{Public leaderboard<br/>one number per query}}
+    OUT[Final files<br/>arousal 0.69 · valence 0.53]
+    TOOL[Live predictor<br/>and the Ça chauffe page]
+    T --> L & R & S & E
+    H --> E
+    F --> PRJ
+    L & R & S & E & LEN & PRJ & LANG & SHP -- one orthogonal probe each --> LB
+    LB -- measured weights, score predicted first --> OUT --> TOOL
+```
+
 ---
 
 ## 1. The question
@@ -116,6 +147,22 @@ are the Bates–Granger (1969) optimal combination weights, except that the cova
 leaderboard instead of from labelled data. A negative probe is as useful as a positive one: it says
 which way to move.
 
+<p align="center"><img src="docs/figures/orthogonal_probe.svg" width="760" alt="An orthogonal probe: only the part of a new idea that is new is submitted, and its score says exactly what it adds"></p>
+
+```mermaid
+sequenceDiagram
+    participant Us
+    participant LB as Public leaderboard
+    Us->>Us: observe a pattern, build a candidate signal u
+    Us->>Us: r = u minus everything it shares with the best file b
+    Us->>Us: offline evaluator: is r really new information?
+    Us->>LB: submit r alone, at the scale of b
+    LB-->>Us: C_r (for example −0.14)
+    Us->>Us: write down the expected score √(C_b² + C_r²)
+    Us->>LB: submit the combination only if the gain is visible
+    LB-->>Us: score, checked against the written prediction
+```
+
 **An offline evaluator** (`experiments/blend/evaluate.py`). Every past submission is a covariance
 measurement. A new candidate $u$, regressed on the submitted files $Z$ ($u = Za + e$), has a predicted
 score $\sum_k a_k s_k$, exact when the residual $e$ carries no signal; the share of $u$ outside the
@@ -152,6 +199,28 @@ doing research through a leaderboard, with every score predicted before it is su
 
 From then on, every gain followed the same loop: observe a pattern, turn it into one direction, measure
 it with one probe, combine at the measured dose, and predict the new score before submitting.
+
+```mermaid
+flowchart LR
+    O[Observe a pattern] --> H[State one hypothesis]
+    H --> P[Build one orthogonal probe]
+    P --> M[Measure it:<br/>one submission]
+    M --> C[Combine at the<br/>measured dose]
+    C --> W[Write the expected<br/>score down]
+    W --> V[Submit and check]
+    V --> O
+```
+
+```mermaid
+xychart-beta
+    title "Public score after each step (Lin's CCC)"
+    x-axis ["start", "rhetoric", "length", "features", "language", "shape + chambers"]
+    y-axis "CCC" 0 --> 0.8
+    line [0.08, 0.57, 0.59, 0.63, 0.67, 0.69]
+    line [0.47, 0.48, 0.50, 0.52, 0.53, 0.53]
+```
+
+*Upper line: arousal. Lower line: valence.*
 
 ### Arousal
 
@@ -208,6 +277,11 @@ A leaderboard score is one number on an unknown subset. So we added checks that 
 - **Public versus private.** A few fitted parameters per target on 372,812 rows; the worst-case bound
   for adaptive queries, $\sqrt{k/n} \approx 0.007$ (Blum & Hardt 2015), is below one rounding step.
 
+<p align="center">
+<img src="docs/validity/t5_calibration.png" width="420" alt="Predicted against obtained leaderboard scores">
+<img src="docs/validity/t7_ablation.png" width="420" alt="Public score after each step">
+</p>
+
 ## 9. What it says about parliament
 
 The second task asked whether the French Assemblée really heated up when it lost its absolute majority
@@ -218,22 +292,119 @@ reacts to the same news: a natural control. Comparing the two chambers subject b
 comparison run as a placebo in 2017 gives **0.00**, and an independent lexicon-based measure gives
 **+0.11 (0.08 to 0.14)**. Two different instruments agree; the placebo does not move.
 
+```mermaid
+flowchart TB
+    A[June 2022: the Assemblée loses its majority] --> B[Treated: Assemblée]
+    A --> C[Control: Sénat<br/>same language, same bills, same news]
+    B & C --> D[Gap Assemblée − Sénat,<br/>subject by subject, 2023–24 vs 2018–21]
+    D --> E[Negativity +0.08 · Agitation +0.13]
+    D --> F[Placebo 2017: 0.00]
+    D --> G[Independent lexicon measure: +0.11]
+```
+
 ## 10. From a model to a tool
 
-- **Live predictor** (`predict.py`, `experiments/live/`). The final leaderboard files were distilled
-  into a light model (ridge on TF-IDF, the organisers' features, chamber × length and our signals).
-  Fidelity on held-out texts: r = **0.997** (valence) and **0.994** (arousal). The output scale is frozen
-  at training, so a prediction does not depend on the batch.
+### The live predictor
 
-  ```bash
-  python predict.py --x path/to/x.csv --nrows 10000 --out-dir submissions
-  ```
+The final leaderboard files were distilled into a light model (`predict.py`, `experiments/live/`):
+ridge regression on TF-IDF, the organisers' features, chamber × length and our own signals. Fidelity on
+held-out texts: r = **0.997** (valence) and **0.994** (arousal). The output scale is frozen at training,
+so a prediction never depends on which other rows are in the batch.
 
-- ***Ça chauffe*** (`site/index.html`), a one-file web page for citizens, journalists and researchers.
-  Warming stripes per chamber (after Hawkins 2018), where colour fades to grey when a change is within
-  its uncertainty; "is it really heating up?" verdicts per subject, because a subject that is always hot
-  is not news; one page per sitting with links to the official record; the Assemblée-versus-Sénat
-  comparison. It shows aggregates only: no speech text, no speaker named (rules, article 7 bis).
+```bash
+python predict.py --x path/to/x.csv --nrows 10000 --out-dir submissions
+```
+
+### *Ça chauffe*, the web page
+
+A score per speech is useless to a citizen. What people actually ask is simpler: **is parliament
+really heating up, or does it just look that way?** *Ça chauffe* ("it's heating up") is a thermometer
+for parliament built from our predictions, and designed so that someone understands it in ten
+seconds, while a researcher can still trust every number.
+
+**Open it.** It is one self-contained file, `site/index.html` (a copy lives in `docs/index.html` for
+GitHub Pages). Open it in any browser: no server, no installation.
+
+#### The warming stripes, and what we changed about them
+
+The idea comes from climate science. In 2018 Ed Hawkins turned 150 years of global temperature into a
+row of coloured stripes, one per year, blue for cooler and red for warmer. No axis, no number, and
+yet everyone sees the warming at a glance.
+
+We asked: **what would warming stripes look like for the tone of a parliament?** Each stripe is one
+period of debate in one chamber (a month, a quarter or a year, the reader chooses). Its colour says how
+agitated, or how negative, the chamber was compared with its own usual level: red when it spoke hotter
+than usual, blue when calmer.
+
+<p align="center"><img src="docs/figures/warming_stripes.png" width="820" alt="Warming stripes of the Assemblée nationale, one stripe per quarter, 2007–2024"></p>
+<p align="center"><em>Assemblée nationale, one stripe per quarter, 2007–2024. Dashed lines mark new legislatures and the 2022 loss of majority.</em></p>
+
+Copying the climate version would have been misleading, for two reasons, so we changed it.
+
+1. **Every stripe carries an uncertainty, and the colour shows it.** Temperatures are measured well;
+   the tone of a quarter with few speeches is not. So each stripe's colour is shrunk towards grey in
+   proportion to its uncertainty, using the deviation $d$ and its standard error $s$:
+   $$\text{colour} \propto d \cdot \frac{d^2}{d^2 + s^2}$$
+   A large, well-measured change stays vivid; a change that is within the noise fades to grey. **Grey
+   means "no verdict", not "calm".** This is, as far as I know, new for warming stripes, and it is what
+   keeps the picture honest.
+   <p align="center"><img src="docs/figures/grey_shrinkage.png" width="640" alt="The same change shown with growing uncertainty fades from red to grey"></p>
+
+   ```mermaid
+   flowchart LR
+       A[Speeches of one period] --> B[Mean tone vs the chamber's<br/>own median: deviation d]
+       A --> C[Uncertainty of that mean: s]
+       B & C --> D[Shrink: d × d² / d² + s²]
+       D --> E[Red or blue if clear,<br/>grey if within the noise]
+   ```
+
+2. **Each chamber is compared with itself.** The French and English speeches were scored in different
+   languages, so their absolute levels are not comparable. Every stripe is centred on its own chamber's
+   typical (median) level. You read the shape of a chamber's history, never "the Assemblée is hotter than
+   Congress".
+
+A smoothed trend line runs across the stripes, and dashed lines mark events that matter for reading
+them: new legislatures, UK general elections, the Brexit referendum, and the Assemblée's loss of its
+majority in 2022.
+
+#### What else the page does
+
+| Section | What it answers | How it avoids false certainty |
+|---|---|---|
+| **Did the Assemblée heat up when it lost its majority?** | the task 2 finding, with the Sénat as a control, subject by subject | the sentence under the chart is computed from the data, with its interval and the 2017 placebo |
+| **Where is it really heating up?** | for each subject, the latest year against the three before | three verdicts only: *heating up*, *within the noise*, *too few speeches*; an *always hot* badge, because a subject that is always heated is not news |
+| **Explore a sitting** | a calendar of every sitting day; open one to see its tone from the first speech to the last, its subjects, and links to the official record and video archive | each day is compared with the usual tone **of the subjects debated that day**, so a debate on immigration is not called "hot" just for being about immigration |
+| **Has it been this hot before?** | where a day ranks among past sittings on the same subject | only subjects with enough speeches are ranked |
+| **Same subject, two chambers** | Assemblée vs Sénat, Commons vs Congress, on the same subject | 95% intervals; only chambers that share a language are compared |
+| **How much can you trust a number?** | a slider shows how the number of emotion-bearing words changes the weight of a speech's own words, $n/(n+5)$, and the uncertainty left, $1/\sqrt{1 + n/5}$ | below three emotion words, the page says "too little to conclude" instead of showing a score |
+| **For researchers** | the six rules every number follows, and the aggregates as CSV downloads | everything shown can be checked |
+
+Example: on **16 March 2023**, the day the government forced the pension reform through with article
+49.3, the room was in uproar. The page's verdict is *within the usual range for the subjects debated
+that day*. It felt hotter on television than it was in the words, which is exactly the kind of
+distinction the tool exists to make.
+
+**Privacy and the rules.** The page embeds aggregates only: no speech text and no speaker name. It
+measures word choice, not feelings, and never attributes intentions to a person (rules, article 7 bis).
+
+#### Rebuilding and publishing it
+
+The page is generated from the competition test file and our two final prediction files (the data are
+not included in this repository):
+
+```bash
+python -m experiments.observatory.build_data --x path/to/x_test_final.csv \
+    --pred-valence path/to/valence_final2.csv --pred-arousal path/to/arousal_final2.csv
+open site/index.html            # macOS; on Windows: start site/index.html
+```
+
+To publish it, copy it into `docs/` and enable GitHub Pages (*Settings → Pages → Deploy from a branch →
+main, /docs*):
+
+```bash
+cp site/index.html docs/index.html
+git add docs/index.html && git commit -m "Publish the page" && git push
+```
 
 ## 11. What we learned
 
